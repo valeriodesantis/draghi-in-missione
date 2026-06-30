@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Draghi in missione</title>
+  <meta name="description" content="Draghi in missione, un piccolo videogioco web di Alice e Valerio.">
+  <link rel="stylesheet" href="style.css?v=1.5">
+</head>
+<body>
+  <main class="game-shell">
+    <section id="start-screen" class="screen start-screen" aria-labelledby="game-title">
+      <div class="cover-wrap">
+        <img
+          class="cover-image"
+          src="assets/copertina-draghi-in-missione.jpg"
+          alt="Copertina disegnata a mano di Draghi in missione"
+        >
+      </div>
+      <h1 id="game-title">Draghi in missione</h1>
+      <button id="play-button" class="big-button" type="button">GIOCA</button>
+      <p class="credits">Un gioco di Alice e Valerio</p>
+    </section>
+
+    <section id="how-to-screen" class="screen how-to-screen hidden" aria-labelledby="how-to-title">
+      <div class="how-to-panel">
+        <h2 id="how-to-title">COME SI GIOCA</h2>
+        <ul class="how-to-list">
+          <li>Trascina il drago con il dito.</li>
+          <li>Da computer puoi usare anche frecce o WASD.</li>
+          <li>Mangia i mostri con numero uguale o più piccolo.</li>
+          <li>Scappa dai mostri con numero più grande.</li>
+          <li>La caverna ti protegge.</li>
+          <li>Premi ATTACCA! quando sei vicino.</li>
+          <li>Premi ESC o MENU per tornare qui.</li>
+        </ul>
+
+        <div class="difficulty-choice" aria-labelledby="difficulty-title">
+          <p id="difficulty-title">Scegli la difficoltà:</p>
+          <div class="difficulty-buttons" role="group" aria-label="Difficoltà">
+            <button class="difficulty-button selected" type="button" data-difficulty="easy" aria-pressed="true">FACILE</button>
+            <button class="difficulty-button" type="button" data-difficulty="normal" aria-pressed="false">NORMALE</button>
+            <button class="difficulty-button" type="button" data-difficulty="hard" aria-pressed="false">DIFFICILE</button>
+          </div>
+        </div>
+
+        <button id="start-mission-button" class="big-button start-mission-button" type="button">INIZIA LA MISSIONE</button>
+      </div>
+    </section>
+
+    <section id="game-screen" class="screen game-screen hidden" aria-label="Area di gioco">
+      <canvas id="game-canvas" width="960" height="540" aria-label="Canvas del gioco Draghi in missione"></canvas>
+      <p id="control-hint" class="control-hint">Trascina il drago e premi ATTACCA!</p>
+      <button id="menu-button" class="menu-button" type="button">MENU</button>
+      <button id="attack-button" class="attack-button" type="button">ATTACCA!</button>
+    </section>
+
+    <section id="game-over-screen" class="screen game-over-screen hidden" aria-labelledby="game-over-title">
+      <div class="end-panel">
+        <h2 id="game-over-title">Missione finita!</h2>
+        <p id="final-dragon">Valore finale del drago: 5</p>
+        <p id="final-score">Punteggio finale: 0</p>
+        <button id="retry-button" class="big-button" type="button">RIPROVA</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="game.js?v=1.5"></script>
+</body>
+</html>

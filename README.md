@@ -1,2 +1,21 @@
-# draghi-in-missione
-Piccolo videogioco web creato con Alice.
+# Draghi in missione
+
+Piccolo videogioco web creato da Alice e Valerio.
+
+## Come si gioca
+
+Il drago deve mangiare i mostri con numero uguale o più piccolo del suo.
+Deve evitare i mostri con numero più grande.
+Durante la partita puoi tornare al menu con ESC da computer o con il pulsante MENU.
+
+## Modalità
+
+- Facile
+- Normale
+- Difficile
+
+## Pubblicazione
+
+Il gioco è pensato per GitHub Pages:
+
+https://valeriodesantis.github.io/draghi-in-missione/
