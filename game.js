@@ -24,6 +24,12 @@ const monsterSpriteFiles = {
   orc: "assets/mostro-orchetto.png"
 };
 const monsterSprites = {};
+const caveSprite = new Image();
+let caveSpriteReady = false;
+caveSprite.onload = () => {
+  caveSpriteReady = true;
+};
+caveSprite.src = "assets/caverna-realistica.png";
 const keys = { left: false, right: false, up: false, down: false };
 const difficultySettings = {
   easy: {
@@ -180,21 +186,25 @@ function dragonMinX() {
 }
 
 function dragonMaxX() {
-  return Math.max(dragonMinX(), width - 95);
+  return Math.max(dragonMinX(), width - (width < 600 ? 72 : 88));
 }
 
 function dragonMinY() {
-  return Math.max(width < 600 ? 170 : 145, height * 0.18);
+  return Math.max(width < 600 ? 146 : 138, height * (width < 600 ? 0.19 : 0.18));
 }
 
 function dragonMaxY() {
-  return Math.max(dragonMinY(), height - 132);
+  return Math.max(dragonMinY(), height - (width < 600 ? 156 : 132));
 }
 
 function getCave() {
-  const caveWidth = Math.min(260, Math.max(170, width * 0.25));
-  const caveHeight = Math.min(150, Math.max(105, height * 0.2));
-  const bottomGap = width < 600 ? 92 : 18;
+  const caveWidth = width < 600
+    ? Math.min(205, Math.max(150, width * 0.42))
+    : Math.min(280, Math.max(185, width * 0.24));
+  const caveHeight = width < 600
+    ? Math.min(126, Math.max(90, height * 0.16))
+    : Math.min(160, Math.max(112, height * 0.2));
+  const bottomGap = width < 600 ? 108 : 20;
   return {
     x: Math.max(18, width * 0.06),
     y: height - caveHeight - bottomGap,
@@ -214,7 +224,7 @@ function newGame() {
     y: getDragonHomeY(),
     homeX: width * 0.5,
     homeY: getDragonHomeY(),
-    size: width < 600 ? 68 : 88,
+    size: width < 600 ? 54 : 80,
     bob: 0,
     wingTime: 0,
     facing: 1,
@@ -248,7 +258,7 @@ function newGame() {
 function updateControlHint() {
   const coarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
   controlHint.textContent = coarsePointer
-    ? "Trascina il drago - ATTACCA quando sei vicino - MENU per uscire"
+    ? "Trascina - ATTACCA vicino - MENU per uscire"
     : "Frecce/WASD - Spazio per attaccare - ESC per il menu";
 }
 
@@ -350,7 +360,7 @@ function fixedCompact(value, decimals) {
 function makeMonster(power = chooseMonsterPower(), immediate = false) {
   const value = makeMonsterValue(power);
 
-  const size = randomInt(width < 600 ? 46 : 54, width < 600 ? 62 : 74);
+  const size = randomInt(width < 600 ? 35 : 50, width < 600 ? 47 : 68);
   const start = getSpawnPoint(randomInt(0, 3), size, immediate);
   const angle = angleTowardArena(start.x, start.y) + (Math.random() - 0.5) * 0.8;
   const baseSpeed = monsterBaseSpeed();
@@ -370,7 +380,7 @@ function makeMonster(power = chooseMonsterPower(), immediate = false) {
 }
 
 function makeEasyBoss(immediate = false) {
-  const size = randomInt(width < 600 ? 64 : 78, width < 600 ? 76 : 92);
+  const size = randomInt(width < 600 ? 49 : 70, width < 600 ? 59 : 84);
   const start = getSpawnPoint(randomInt(0, 3), size, immediate);
   const angle = angleTowardArena(start.x, start.y) + (Math.random() - 0.5) * 0.7;
   const speed = clamp(monsterBaseSpeed() * 0.82, monsterMinSpeed(), monsterMaxSpeed() * 0.85);
@@ -880,9 +890,10 @@ function drawBackground() {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
-  drawCloud(width * 0.18, height * 0.17, 52);
-  drawCloud(width * 0.67, height * 0.13, 42);
-  drawCloud(width * 0.84, height * 0.27, 36);
+  const cloudScale = width < 600 ? 0.72 : 1;
+  drawCloud(width * 0.18, height * 0.15, 52 * cloudScale);
+  drawCloud(width * 0.67, height * 0.12, 42 * cloudScale);
+  if (width >= 600) drawCloud(width * 0.84, height * 0.27, 36);
 
   ctx.fillStyle = "#26351f";
   ctx.fillRect(0, groundY, width, height - groundY);
@@ -901,6 +912,11 @@ function drawBackground() {
 
 function drawCave() {
   const cave = getCave();
+  if (caveSpriteReady) {
+    drawCaveSprite(cave);
+    return;
+  }
+
   ctx.save();
   ctx.translate(cave.x, cave.y);
 
@@ -949,6 +965,37 @@ function drawCave() {
   ctx.restore();
 }
 
+function drawCaveSprite(cave) {
+  ctx.save();
+  const drawWidth = cave.width * 1.12;
+  const drawHeight = cave.height * 1.08;
+  const drawX = cave.mouthX - drawWidth * 0.54;
+  const drawY = cave.y + cave.height - drawHeight;
+
+  const shadow = ctx.createRadialGradient(cave.mouthX, cave.y + cave.height * 0.96, 6, cave.mouthX, cave.y + cave.height * 0.96, cave.width * 0.45);
+  shadow.addColorStop(0, "rgba(9, 11, 10, 0.42)");
+  shadow.addColorStop(1, "rgba(9, 11, 10, 0)");
+  ctx.fillStyle = shadow;
+  ctx.beginPath();
+  ctx.ellipse(cave.mouthX, cave.y + cave.height * 0.98, cave.width * 0.48, cave.height * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowColor = "rgba(0, 0, 0, 0.32)";
+  ctx.shadowBlur = width < 600 ? 8 : 14;
+  ctx.shadowOffsetY = width < 600 ? 4 : 7;
+  ctx.drawImage(caveSprite, drawX, drawY, drawWidth, drawHeight);
+  ctx.shadowBlur = 0;
+
+  const safeGlow = ctx.createRadialGradient(cave.mouthX, cave.mouthY, cave.width * 0.08, cave.mouthX, cave.mouthY, cave.radius * 0.88);
+  safeGlow.addColorStop(0, "rgba(255, 232, 120, 0.2)");
+  safeGlow.addColorStop(1, "rgba(255, 232, 120, 0)");
+  ctx.fillStyle = safeGlow;
+  ctx.beginPath();
+  ctx.arc(cave.mouthX, cave.mouthY, cave.radius * 0.88, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawCloud(x, y, size) {
   ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
   ctx.beginPath();
@@ -959,23 +1006,27 @@ function drawCloud(x, y, size) {
 }
 
 function drawHud() {
-  const pad = Math.max(14, width * 0.025);
+  const mobile = width < 600;
+  const pad = mobile ? 10 : Math.max(14, width * 0.025);
+  const hudHeight = mobile ? 60 : 72;
+  const hudWidth = Math.min(mobile ? 265 : 360, width - pad * 2 - (mobile ? 82 : 0));
+  const labelFont = mobile ? 21 : 25;
   ctx.save();
   ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
   ctx.strokeStyle = "rgba(39, 81, 49, 0.5)";
   ctx.lineWidth = 2;
-  roundRect(pad, pad, Math.min(360, width - pad * 2), 72, 8);
+  roundRect(pad, pad, hudWidth, hudHeight, 8);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = "#173423";
-  ctx.font = "900 25px Trebuchet MS, Arial";
+  ctx.font = `900 ${labelFont}px Trebuchet MS, Arial`;
   ctx.textBaseline = "top";
-  ctx.fillText("Vite:", pad + 16, pad + 10);
+  ctx.fillText("Vite:", pad + 12, pad + 8);
   ctx.fillStyle = "#d8243f";
-  ctx.fillText("♥".repeat(lives), pad + 86, pad + 10);
+  ctx.fillText("♥".repeat(lives), pad + (mobile ? 68 : 86), pad + 8);
   ctx.fillStyle = "#173423";
-  ctx.fillText(`Punti: ${formatScore(score)}`, pad + 16, pad + 41);
+  ctx.fillText(`Punti: ${formatScore(score)}`, pad + 12, pad + (mobile ? 34 : 41));
   ctx.restore();
 }
 

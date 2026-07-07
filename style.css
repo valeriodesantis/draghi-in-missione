@@ -219,7 +219,7 @@ h1 {
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 5;
   width: auto;
   max-width: 420px;
@@ -230,8 +230,8 @@ h1 {
 
 .menu-button {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
-  right: 14px;
+  top: max(10px, env(safe-area-inset-top));
+  right: 10px;
   z-index: 6;
   min-height: 46px;
   padding: 0 18px;
@@ -244,11 +244,11 @@ h1 {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 70px);
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 66px);
   z-index: 5;
   margin: 0 auto;
   width: min(520px, calc(100vw - 24px));
-  padding: 8px 12px;
+  padding: 7px 10px;
   text-align: center;
   color: #173423;
   font-size: clamp(0.92rem, 3.8vw, 1.1rem);
@@ -256,6 +256,27 @@ h1 {
   background: rgba(255, 255, 255, 0.78);
   border: 2px solid rgba(38, 90, 49, 0.25);
   border-radius: 8px;
+}
+
+@media (max-width: 520px) {
+  .attack-button {
+    min-height: 54px;
+    padding: 0 20px;
+    font-size: clamp(1.35rem, 6.4vw, 1.9rem);
+  }
+
+  .menu-button {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 0.98rem;
+  }
+
+  .control-hint {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px);
+    padding: 6px 9px;
+    font-size: clamp(0.82rem, 3.35vw, 0.98rem);
+    line-height: 1.16;
+  }
 }
 
 .attack-button:active {
