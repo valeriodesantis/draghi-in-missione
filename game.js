@@ -30,6 +30,23 @@ caveSprite.onload = () => {
   caveSpriteReady = true;
 };
 caveSprite.src = "assets/caverna-realistica.png";
+const skySpriteFiles = {
+  sun: "assets/sole-cgi.png",
+  moon: "assets/luna-cgi.png",
+  clouds: ["assets/nuvola-cgi-1.png", "assets/nuvola-cgi-2.png", "assets/nuvola-cgi-3.png"]
+};
+const skySprites = {
+  sun: loadImage(skySpriteFiles.sun),
+  moon: loadImage(skySpriteFiles.moon),
+  clouds: skySpriteFiles.clouds.map(loadImage)
+};
+const skyKeyframes = [
+  { time: 0, top: "#78d8ff", mid: "#aeeeff", low: "#ffe99d", ground: "#405f2d", groundDark: "#25331f" },
+  { time: 45, top: "#6fc9f8", mid: "#ffd08e", low: "#ff9a76", ground: "#536a32", groundDark: "#293522" },
+  { time: 90, top: "#66579e", mid: "#c86a8e", low: "#4d5d9d", ground: "#35472f", groundDark: "#1f2923" },
+  { time: 135, top: "#17264d", mid: "#24366b", low: "#1a2850", ground: "#26342b", groundDark: "#151f1d" },
+  { time: 180, top: "#07142f", mid: "#10244b", low: "#0b1835", ground: "#1f2b25", groundDark: "#101817" }
+];
 const keys = { left: false, right: false, up: false, down: false };
 const difficultySettings = {
   easy: {
@@ -109,6 +126,15 @@ Object.entries(monsterSpriteFiles).forEach(([kind, source]) => {
   monsterSprites[kind] = image;
 });
 
+function loadImage(source) {
+  const image = new Image();
+  image.onload = () => {
+    image.ready = true;
+  };
+  image.src = source;
+  return image;
+}
+
 let width = 960;
 let height = 540;
 let groundY = 405;
@@ -128,6 +154,7 @@ let pointerMoveActive = false;
 let selectedDifficulty = "easy";
 let wasInCave = false;
 let nextEasyBossTime = 0;
+let nightMessageShown = false;
 const dragonMilestones = [
   { value: 100, title: "DRAGO POTENTE!", subtitle: "La tua forza cresce!" },
   { value: 500, title: "DRAGO LEGGENDARIO!", subtitle: "Continua la missione!" },
@@ -240,6 +267,7 @@ function newGame() {
   spawnTimer = 250;
   attackState = null;
   wasInCave = false;
+  nightMessageShown = false;
   nextEasyBossTime = 18;
   lastTime = performance.now();
   running = true;
@@ -292,6 +320,33 @@ function randomInt(min, max) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+function clamp01(value) {
+  return clamp(value, 0, 1);
+}
+
+function smoothstep(value) {
+  const t = clamp01(value);
+  return t * t * (3 - 2 * t);
+}
+
+function hexToRgb(hex) {
+  const clean = hex.replace("#", "");
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16)
+  };
+}
+
+function mixHex(from, to, amount) {
+  const a = hexToRgb(from);
+  const b = hexToRgb(to);
+  const r = Math.round(lerp(a.r, b.r, amount)).toString(16).padStart(2, "0");
+  const g = Math.round(lerp(a.g, b.g, amount)).toString(16).padStart(2, "0");
+  const blue = Math.round(lerp(a.b, b.b, amount)).toString(16).padStart(2, "0");
+  return `#${r}${g}${blue}`;
 }
 
 function visiblePower(value) {
@@ -701,6 +756,13 @@ function updateCaveMessage() {
   wasInCave = inCave;
 }
 
+function updateAtmosphereMessage() {
+  if (!nightMessageShown && gameTime >= 135) {
+    nightMessageShown = true;
+    effects.push(makeTextEffect("SCENDE LA NOTTE...", width * 0.5, height * 0.34, "#eaf2ff", 1800, "large"));
+  }
+}
+
 function updateMonsters(delta) {
   const safeInCave = isDragonInCave();
   const cave = getCave();
@@ -849,6 +911,7 @@ function update(delta) {
   dragon.wingTime += delta / 125;
   updateMovement(delta);
   updateCaveMessage();
+  updateAtmosphereMessage();
   spawnMonster(delta);
 
   if (!attackState) {
@@ -882,23 +945,25 @@ function draw() {
 }
 
 function drawBackground() {
+  const atmosphere = getAtmosphere();
   const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, "#78d8ff");
-  sky.addColorStop(0.68, "#ffe99d");
-  sky.addColorStop(0.74, "#6e8b3d");
-  sky.addColorStop(1, "#25331f");
+  sky.addColorStop(0, atmosphere.top);
+  sky.addColorStop(0.45, atmosphere.mid);
+  sky.addColorStop(0.72, atmosphere.low);
+  sky.addColorStop(0.74, atmosphere.ground);
+  sky.addColorStop(1, atmosphere.groundDark);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
-  const cloudScale = width < 600 ? 0.72 : 1;
-  drawCloud(width * 0.18, height * 0.15, 52 * cloudScale);
-  drawCloud(width * 0.67, height * 0.12, 42 * cloudScale);
-  if (width >= 600) drawCloud(width * 0.84, height * 0.27, 36);
+  drawStars(atmosphere);
+  drawSun(atmosphere);
+  drawMoon(atmosphere);
+  drawAtmosphericClouds(atmosphere);
 
-  ctx.fillStyle = "#26351f";
+  ctx.fillStyle = atmosphere.groundDark;
   ctx.fillRect(0, groundY, width, height - groundY);
 
-  ctx.fillStyle = "#405f2d";
+  ctx.fillStyle = atmosphere.ground;
   for (let x = -20; x < width + 30; x += 36) {
     ctx.beginPath();
     ctx.moveTo(x, groundY + 8);
@@ -908,6 +973,135 @@ function drawBackground() {
   }
 
   drawCave();
+}
+
+function getAtmosphere() {
+  const time = Math.min(gameTime, 180);
+  let start = skyKeyframes[0];
+  let end = skyKeyframes[skyKeyframes.length - 1];
+  for (let i = 0; i < skyKeyframes.length - 1; i += 1) {
+    if (time >= skyKeyframes[i].time && time <= skyKeyframes[i + 1].time) {
+      start = skyKeyframes[i];
+      end = skyKeyframes[i + 1];
+      break;
+    }
+  }
+  const progress = start === end ? 1 : smoothstep((time - start.time) / (end.time - start.time));
+  return {
+    time,
+    night: smoothstep((time - 105) / 65),
+    sunset: smoothstep((time - 35) / 55) * (1 - smoothstep((time - 105) / 35)),
+    top: mixHex(start.top, end.top, progress),
+    mid: mixHex(start.mid, end.mid, progress),
+    low: mixHex(start.low, end.low, progress),
+    ground: mixHex(start.ground, end.ground, progress),
+    groundDark: mixHex(start.groundDark, end.groundDark, progress),
+    sunAlpha: 1 - smoothstep((time - 72) / 38),
+    moonAlpha: smoothstep((time - 92) / 54),
+    starAlpha: smoothstep((time - 125) / 45)
+  };
+}
+
+function drawSun(atmosphere) {
+  if (atmosphere.sunAlpha <= 0.01) return;
+  const progress = smoothstep(atmosphere.time / 112);
+  const x = width < 600 ? width * 0.58 : width * 0.73;
+  const y = lerp(height * 0.16, groundY + 46, progress);
+  const size = width < 600 ? 58 : 88;
+  ctx.save();
+  ctx.globalAlpha = atmosphere.sunAlpha;
+  if (skySprites.sun.ready) {
+    ctx.drawImage(skySprites.sun, x - size / 2, y - size / 2, size, size);
+  } else {
+    drawSunFallback(x, y, size);
+  }
+  ctx.restore();
+}
+
+function drawMoon(atmosphere) {
+  if (atmosphere.moonAlpha <= 0.01) return;
+  const progress = smoothstep((atmosphere.time - 90) / 90);
+  const x = width < 600 ? width * 0.72 : width * 0.82;
+  const y = lerp(height * 0.36, height * 0.16, progress);
+  const size = width < 600 ? 52 : 78;
+  ctx.save();
+  ctx.globalAlpha = atmosphere.moonAlpha * 0.92;
+  if (skySprites.moon.ready) {
+    ctx.drawImage(skySprites.moon, x - size / 2, y - size / 2, size, size);
+  } else {
+    drawMoonFallback(x, y, size);
+  }
+  ctx.restore();
+}
+
+function drawAtmosphericClouds(atmosphere) {
+  const cloudCount = width < 600 ? 2 : 3;
+  const cloudScale = width < 600 ? 0.58 : 0.86;
+  const toneAlpha = lerp(0.62, 0.34, atmosphere.night);
+  const configs = [
+    { x: 0.1, y: 0.16, size: 170, speed: 3.8, image: 0 },
+    { x: 0.62, y: 0.12, size: 145, speed: 2.6, image: 1 },
+    { x: 0.36, y: 0.27, size: 118, speed: 2.1, image: 2 }
+  ];
+  for (let i = 0; i < cloudCount; i += 1) {
+    const cloud = configs[i];
+    const drift = (gameTime * cloud.speed) % (width + cloud.size * cloudScale);
+    const x = (width * cloud.x + drift) % (width + cloud.size * cloudScale) - cloud.size * cloudScale * 0.5;
+    const y = height * cloud.y;
+    const size = cloud.size * cloudScale;
+    ctx.save();
+    ctx.globalAlpha = toneAlpha;
+    const sprite = skySprites.clouds[cloud.image];
+    if (sprite?.ready) {
+      ctx.drawImage(sprite, x, y - size * 0.32, size, size * 0.48);
+    } else {
+      drawCloud(x + size * 0.5, y, size * 0.32, atmosphere);
+    }
+    ctx.restore();
+  }
+}
+
+function drawStars(atmosphere) {
+  if (atmosphere.starAlpha <= 0.01) return;
+  ctx.save();
+  ctx.globalAlpha = atmosphere.starAlpha * 0.65;
+  ctx.fillStyle = "#f4f7ff";
+  for (let i = 0; i < 26; i += 1) {
+    const x = (i * 83 + 37) % Math.max(width, 1);
+    const y = height * (0.08 + ((i * 47) % 30) / 100);
+    const r = i % 4 === 0 ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawSunFallback(x, y, size) {
+  const glow = ctx.createRadialGradient(x, y, size * 0.15, x, y, size * 0.62);
+  glow.addColorStop(0, "rgba(255, 252, 179, 0.98)");
+  glow.addColorStop(0.45, "rgba(255, 203, 67, 0.9)");
+  glow.addColorStop(1, "rgba(255, 177, 40, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.62, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawMoonFallback(x, y, size) {
+  const glow = ctx.createRadialGradient(x, y, size * 0.22, x, y, size * 0.58);
+  glow.addColorStop(0, "#f4f8ff");
+  glow.addColorStop(0.72, "#d9e6f4");
+  glow.addColorStop(1, "rgba(217, 230, 244, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(111, 132, 160, 0.18)";
+  ctx.beginPath();
+  ctx.arc(x - size * 0.12, y - size * 0.05, size * 0.08, 0, Math.PI * 2);
+  ctx.arc(x + size * 0.1, y + size * 0.1, size * 0.06, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawCave() {

@@ -14,6 +14,10 @@ Durante la partita puoi tornare al menu con ESC da computer o con il pulsante ME
 - Normale
 - Difficile
 
+## Ambientazione dinamica
+
+Durante la missione il cielo cambia gradualmente dal giorno alla notte, con sole, tramonto, luna e nuvole animate.
+
 ## Pubblicazione
 
 Il gioco è pensato per GitHub Pages:
