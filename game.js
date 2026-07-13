@@ -15,13 +15,20 @@ const controlHint = document.querySelector("#control-hint");
 const finalDragon = document.querySelector("#final-dragon");
 const finalScore = document.querySelector("#final-score");
 
-const monsterKinds = ["slime", "bat", "ghost", "spider", "orc"];
+const monsterKinds = ["slime", "bat", "ghost", "spider", "orc", "mummy"];
+const monsterPools = {
+  day: ["slime", "orc", "spider"],
+  sunset: ["slime", "orc", "spider", "bat"],
+  dusk: ["spider", "bat", "ghost", "orc"],
+  night: ["bat", "ghost", "mummy"]
+};
 const monsterSpriteFiles = {
   slime: "assets/mostro-melma.png",
   bat: "assets/mostro-pipistrello.png",
   ghost: "assets/mostro-fantasma.png",
   spider: "assets/mostro-ragno.png",
-  orc: "assets/mostro-orchetto.png"
+  orc: "assets/mostro-orchetto.png",
+  mummy: "assets/mostro-mummia.png"
 };
 const monsterSprites = {};
 const caveSprite = new Image();
@@ -40,6 +47,7 @@ const skySprites = {
   moon: loadImage(skySpriteFiles.moon),
   clouds: skySpriteFiles.clouds.map(loadImage)
 };
+const grassSprite = loadImage("assets/erba-realistica.png");
 const skyKeyframes = [
   { time: 0, top: "#78d8ff", mid: "#aeeeff", low: "#ffe99d", ground: "#405f2d", groundDark: "#25331f" },
   { time: 45, top: "#6fc9f8", mid: "#ffd08e", low: "#ff9a76", ground: "#536a32", groundDark: "#293522" },
@@ -421,7 +429,7 @@ function makeMonster(power = chooseMonsterPower(), immediate = false) {
   const baseSpeed = monsterBaseSpeed();
   const speed = clamp(baseSpeed * randomInt(86, 108) / 100, monsterMinSpeed(), monsterMaxSpeed());
   return {
-    kind: monsterKinds[randomInt(0, monsterKinds.length - 1)],
+    kind: chooseMonsterKind(),
     value,
     x: start.x,
     y: start.y,
@@ -447,7 +455,7 @@ function makeEasyBoss(immediate = false) {
       ? dragonPower
       : Math.floor(dragonPower * randomInt(101, 106) / 100);
   return {
-    kind: ["orc", "spider", "ghost"][randomInt(0, 2)],
+    kind: chooseBossKind(),
     value,
     x: start.x,
     y: start.y,
@@ -468,6 +476,26 @@ function chooseMonsterPower() {
   if (roll < strongRatio) return "strong";
   if (roll < strongRatio + equalRatio) return "equal";
   return "weak";
+}
+
+function currentAtmospherePhase() {
+  const time = Math.min(gameTime, 180);
+  if (time >= 135) return "night";
+  if (time >= 90) return "dusk";
+  if (time >= 45) return "sunset";
+  return "day";
+}
+
+function chooseMonsterKind() {
+  const pool = monsterPools[currentAtmospherePhase()] || monsterPools.day;
+  return pool[randomInt(0, pool.length - 1)];
+}
+
+function chooseBossKind() {
+  const pool = currentAtmospherePhase() === "night"
+    ? monsterPools.night
+    : ["orc", "spider", "ghost"];
+  return pool[randomInt(0, pool.length - 1)];
 }
 
 function highMonsterRatio() {
@@ -960,19 +988,57 @@ function drawBackground() {
   drawMoon(atmosphere);
   drawAtmosphericClouds(atmosphere);
 
-  ctx.fillStyle = atmosphere.groundDark;
-  ctx.fillRect(0, groundY, width, height - groundY);
-
-  ctx.fillStyle = atmosphere.ground;
-  for (let x = -20; x < width + 30; x += 36) {
-    ctx.beginPath();
-    ctx.moveTo(x, groundY + 8);
-    ctx.lineTo(x + 22, groundY - 24);
-    ctx.lineTo(x + 44, groundY + 8);
-    ctx.fill();
-  }
-
+  drawGround(atmosphere);
   drawCave();
+}
+
+function drawGround(atmosphere) {
+  const groundGradient = ctx.createLinearGradient(0, groundY - 36, 0, height);
+  groundGradient.addColorStop(0, atmosphere.ground);
+  groundGradient.addColorStop(1, atmosphere.groundDark);
+  ctx.fillStyle = groundGradient;
+  ctx.fillRect(0, groundY - 36, width, height - groundY + 36);
+
+  const grassHeight = width < 600 ? 76 : 98;
+  const grassY = groundY - (width < 600 ? 42 : 52);
+
+  if (grassSprite.ready) {
+    const tileWidth = Math.max(270, grassHeight * 3.45);
+    for (let x = -tileWidth * 0.24; x < width + tileWidth * 0.24; x += tileWidth * 0.78) {
+      ctx.drawImage(grassSprite, x, grassY, tileWidth, grassHeight);
+    }
+
+    if (atmosphere.night > 0.02 || atmosphere.sunset > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = atmosphere.night * 0.36;
+      ctx.fillStyle = "#132544";
+      ctx.fillRect(0, grassY, width, grassHeight + 8);
+      ctx.globalAlpha = atmosphere.sunset * 0.14;
+      ctx.fillStyle = "#ffb06a";
+      ctx.fillRect(0, grassY, width, grassHeight + 8);
+      ctx.restore();
+    }
+  } else {
+    drawGrassFallback(atmosphere, grassY, grassHeight);
+  }
+}
+
+function drawGrassFallback(atmosphere, grassY, grassHeight) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 2;
+  for (let x = -8; x < width + 8; x += 8) {
+    const wave = Math.sin(x * 0.19 + gameTime * 0.7);
+    const bladeHeight = grassHeight * (0.42 + ((Math.sin(x * 1.7) + 1) * 0.18));
+    const baseY = grassY + grassHeight - 12 + Math.sin(x * 0.31) * 4;
+    ctx.strokeStyle = mixHex("#587f31", "#213f32", atmosphere.night);
+    ctx.beginPath();
+    ctx.moveTo(x, baseY);
+    ctx.quadraticCurveTo(x + wave * 5, baseY - bladeHeight * 0.54, x + wave * 10, baseY - bladeHeight);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function getAtmosphere() {
@@ -1461,6 +1527,7 @@ function drawMonster(monster) {
     if (monster.kind === "ghost") drawGhost(monster.size, monster.wobble);
     if (monster.kind === "spider") drawSpider(monster.size, monster.wobble);
     if (monster.kind === "orc") drawOrc(monster.size);
+    if (monster.kind === "mummy") drawMummy(monster.size, monster.wobble);
   }
 
   drawMonsterNumber(monster.value, monster.size);
@@ -1473,7 +1540,8 @@ function drawMonsterSprite(sprite, size, kind, wobble) {
     bat: { width: 1.95, height: 1.3 },
     ghost: { width: 1.22, height: 1.4 },
     spider: { width: 1.82, height: 1.18 },
-    orc: { width: 1.28, height: 1.45 }
+    orc: { width: 1.28, height: 1.45 },
+    mummy: { width: 1.2, height: 1.48 }
   };
   const scale = scales[kind] || { width: 1.25, height: 1.25 };
   const drawWidth = size * scale.width;
@@ -1602,6 +1670,48 @@ function drawOrc(size) {
   ctx.moveTo(-12, 18);
   ctx.quadraticCurveTo(0, 27, 14, 18);
   ctx.stroke();
+}
+
+function drawMummy(size, wobble) {
+  const sway = Math.sin(wobble * 1.3) * size * 0.04;
+  const bodyGradient = ctx.createLinearGradient(0, -size * 0.46, 0, size * 0.46);
+  bodyGradient.addColorStop(0, "#e4d7b2");
+  bodyGradient.addColorStop(0.58, "#b9aa86");
+  bodyGradient.addColorStop(1, "#766b55");
+  ctx.fillStyle = bodyGradient;
+  ctx.strokeStyle = "#4d4638";
+  ctx.lineWidth = 4;
+  roundRect(-size * 0.31 + sway, -size * 0.45, size * 0.62, size * 0.92, 11);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(72, 63, 47, 0.76)";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 7; i += 1) {
+    const y = -size * 0.34 + i * size * 0.13;
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.26 + (i % 2 ? 3 : -3) + sway, y);
+    ctx.lineTo(size * 0.26 + (i % 2 ? -4 : 4) + sway, y + size * 0.05);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#5f543f";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.25 + sway, -size * 0.08);
+  ctx.lineTo(-size * 0.48 + sway * 0.5, size * 0.1);
+  ctx.moveTo(size * 0.25 + sway, -size * 0.08);
+  ctx.lineTo(size * 0.5 + sway * 0.5, -size * 0.02);
+  ctx.stroke();
+
+  ctx.fillStyle = "#15130f";
+  roundRect(-size * 0.22 + sway, -size * 0.19, size * 0.44, size * 0.16, 6);
+  ctx.fill();
+  ctx.fillStyle = "#ffe05b";
+  ctx.beginPath();
+  ctx.arc(-size * 0.08 + sway, -size * 0.11, size * 0.04, 0, Math.PI * 2);
+  ctx.arc(size * 0.1 + sway, -size * 0.11, size * 0.04, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawMonsterEyes(leftX, y, spacing) {

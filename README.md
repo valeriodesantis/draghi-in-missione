@@ -17,6 +17,8 @@ Durante la partita puoi tornare al menu con ESC da computer o con il pulsante ME
 ## Ambientazione dinamica
 
 Durante la missione il cielo cambia gradualmente dal giorno alla notte, con sole, tramonto, luna e nuvole animate.
+Il terreno usa una grafica d'erba piu realistica.
+Di notte compaiono mostri notturni: pipistrelli, fantasmi e mummie.
 
 ## Pubblicazione
 
