@@ -384,12 +384,14 @@ function formatScore(value) {
   if (selectedDifficulty === "easy" && value < 10000) return String(Math.floor(value));
   if (value < 1000) return String(Math.floor(value));
   if (value < 1000000) return `${trimCompact(value / 1000)}K`;
-  return `${trimCompact(value / 1000000)}M`;
+  if (value < 1000000000) return `${trimCompact(value / 1000000)}M`;
+  return `${trimCompact(value / 1000000000)}B`;
 }
 
 function compactPower(value, precise = false) {
   if (value < 1000000) return `${trimCompact(value / 1000, precise)}K`;
-  return `${trimCompact(value / 1000000, precise)}M`;
+  if (value < 1000000000) return `${trimCompact(value / 1000000, precise)}M`;
+  return `${trimCompact(value / 1000000000, precise)}B`;
 }
 
 function trimCompact(value, precise = false) {
@@ -405,8 +407,9 @@ function fairCompactPower(value, compareValue) {
     return String(Math.floor(value));
   }
 
-  const unit = Math.max(value, compareValue) >= 1000000 ? 1000000 : 1000;
-  const suffix = unit === 1000000 ? "M" : "K";
+  const maxValue = Math.max(value, compareValue);
+  const unit = maxValue >= 1000000000 ? 1000000000 : maxValue >= 1000000 ? 1000000 : 1000;
+  const suffix = unit === 1000000000 ? "B" : unit === 1000000 ? "M" : "K";
   for (let decimals = 2; decimals <= 4; decimals += 1) {
     const label = fixedCompact(value / unit, decimals);
     const compareLabel = fixedCompact(compareValue / unit, decimals);
@@ -978,7 +981,7 @@ function drawBackground() {
   sky.addColorStop(0, atmosphere.top);
   sky.addColorStop(0.45, atmosphere.mid);
   sky.addColorStop(0.72, atmosphere.low);
-  sky.addColorStop(0.74, atmosphere.ground);
+  sky.addColorStop(0.74, atmosphere.low);
   sky.addColorStop(1, atmosphere.groundDark);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
@@ -993,14 +996,16 @@ function drawBackground() {
 }
 
 function drawGround(atmosphere) {
-  const groundGradient = ctx.createLinearGradient(0, groundY - 36, 0, height);
-  groundGradient.addColorStop(0, atmosphere.ground);
-  groundGradient.addColorStop(1, atmosphere.groundDark);
+  const soilTop = mixHex("#4a3b28", atmosphere.groundDark, atmosphere.night * 0.7);
+  const soilBottom = mixHex("#1e2118", "#0d1417", atmosphere.night);
+  const groundGradient = ctx.createLinearGradient(0, groundY, 0, height);
+  groundGradient.addColorStop(0, soilTop);
+  groundGradient.addColorStop(1, soilBottom);
   ctx.fillStyle = groundGradient;
-  ctx.fillRect(0, groundY - 36, width, height - groundY + 36);
+  ctx.fillRect(0, groundY, width, height - groundY);
 
   const grassHeight = width < 600 ? 76 : 98;
-  const grassY = groundY - (width < 600 ? 42 : 52);
+  const grassY = groundY - grassHeight + (width < 600 ? 18 : 24);
 
   if (grassSprite.ready) {
     const tileWidth = Math.max(270, grassHeight * 3.45);
@@ -1292,29 +1297,34 @@ function drawHud() {
 
 function drawDragonValue() {
   const label = formatPower(dragon.value, getDragonDisplayCompareValue());
-  const fontSize = selectedDifficulty === "easy" ? 32 : 29;
-  const bubbleHeight = selectedDifficulty === "easy" ? 42 : 38;
-  const bubbleWidth = Math.max(64, label.length * (fontSize * 0.72) + 34);
-  const x = dragon.x - bubbleWidth / 2;
-  const y = dragon.y - dragon.size * 1.1;
+  const mobile = width < 600;
+  const fontSize = mobile ? (selectedDifficulty === "easy" ? 21 : 20) : (selectedDifficulty === "easy" ? 25 : 24);
+  const bubbleHeight = mobile ? 28 : 32;
+  const bubbleWidth = Math.max(mobile ? 38 : 46, label.length * (fontSize * 0.66) + (mobile ? 18 : 22));
+  const x = clamp(dragon.x - bubbleWidth / 2, 8, width - bubbleWidth - 8);
+  const y = clamp(
+    dragon.y - dragon.size * (mobile ? 1.26 : 1.18) - bubbleHeight,
+    6,
+    height - bubbleHeight - 6
+  );
   ctx.save();
   ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
   ctx.strokeStyle = "rgba(23, 52, 35, 0.72)";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = mobile ? 2.5 : 3;
   ctx.shadowColor = "rgba(0, 0, 0, 0.2)";
-  ctx.shadowBlur = 10;
-  roundRect(x, y, bubbleWidth, bubbleHeight, 8);
+  ctx.shadowBlur = mobile ? 6 : 8;
+  roundRect(x, y, bubbleWidth, bubbleHeight, mobile ? 7 : 8);
   ctx.fill();
   ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#173423";
   ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = mobile ? 2.5 : 3;
   ctx.font = `900 ${fontSize}px Trebuchet MS, Arial`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.strokeText(label, dragon.x, y + bubbleHeight / 2 + 1);
-  ctx.fillText(label, dragon.x, y + bubbleHeight / 2 + 1);
+  ctx.strokeText(label, x + bubbleWidth / 2, y + bubbleHeight / 2 + 1);
+  ctx.fillText(label, x + bubbleWidth / 2, y + bubbleHeight / 2 + 1);
   ctx.restore();
 }
 
@@ -1530,11 +1540,11 @@ function drawMonster(monster) {
     if (monster.kind === "mummy") drawMummy(monster.size, monster.wobble);
   }
 
-  drawMonsterNumber(monster.value, monster.size);
+  drawMonsterNumber(monster);
   ctx.restore();
 }
 
-function drawMonsterSprite(sprite, size, kind, wobble) {
+function monsterSpriteScale(kind) {
   const scales = {
     slime: { width: 1.18, height: 1.05 },
     bat: { width: 1.95, height: 1.3 },
@@ -1543,7 +1553,11 @@ function drawMonsterSprite(sprite, size, kind, wobble) {
     orc: { width: 1.28, height: 1.45 },
     mummy: { width: 1.2, height: 1.48 }
   };
-  const scale = scales[kind] || { width: 1.25, height: 1.25 };
+  return scales[kind] || { width: 1.25, height: 1.25 };
+}
+
+function drawMonsterSprite(sprite, size, kind, wobble) {
+  const scale = monsterSpriteScale(kind);
   const drawWidth = size * scale.width;
   const drawHeight = size * scale.height;
   const tilt = Math.sin(wobble * 0.8) * 0.035;
@@ -1727,29 +1741,39 @@ function drawMonsterEyes(leftX, y, spacing) {
   ctx.fill();
 }
 
-function drawMonsterNumber(value, size) {
+function drawMonsterNumber(monster) {
+  const { value, size, kind } = monster;
   const label = formatPower(value, dragon.value);
-  const fontSize = selectedDifficulty === "easy" ? 30 : 28;
-  const labelHeight = selectedDifficulty === "easy" ? 38 : 36;
-  const labelWidth = Math.max(size * 0.76, label.length * (fontSize * 0.68) + 24);
+  const mobile = width < 600;
+  const fontSize = mobile ? (selectedDifficulty === "easy" ? 19 : 18) : (selectedDifficulty === "easy" ? 23 : 22);
+  const labelHeight = mobile ? 25 : 30;
+  const labelWidth = Math.max(mobile ? 32 : 40, label.length * (fontSize * 0.66) + (mobile ? 16 : 20));
+  const scale = monsterSpriteScale(kind);
+  const spriteTop = -size * (scale.height / 2);
+  const gap = mobile ? 14 : 11;
+  let labelY = spriteTop - gap - labelHeight;
+  if (monster.y > 0) {
+    labelY = Math.max(labelY, 6 - monster.y);
+  }
+
   ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
   ctx.strokeStyle = "rgba(0, 0, 0, 0.58)";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = mobile ? 2.5 : 3;
   ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
-  ctx.shadowBlur = 8;
-  roundRect(-labelWidth / 2, -size * 0.82, labelWidth, labelHeight, 8);
+  ctx.shadowBlur = mobile ? 5 : 7;
+  roundRect(-labelWidth / 2, labelY, labelWidth, labelHeight, mobile ? 7 : 8);
   ctx.fill();
   ctx.stroke();
 
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#111827";
   ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = mobile ? 2.5 : 3;
   ctx.font = `900 ${fontSize}px Trebuchet MS, Arial`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.strokeText(label, 0, -size * 0.82 + labelHeight / 2 + 1);
-  ctx.fillText(label, 0, -size * 0.82 + labelHeight / 2 + 1);
+  ctx.strokeText(label, 0, labelY + labelHeight / 2 + 1);
+  ctx.fillText(label, 0, labelY + labelHeight / 2 + 1);
 }
 
 function drawEffect(effect) {
