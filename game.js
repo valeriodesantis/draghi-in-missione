@@ -22,6 +22,13 @@ const monsterPools = {
   dusk: ["spider", "bat", "ghost", "orc"],
   night: ["bat", "ghost", "mummy"]
 };
+const monsterWeights = {
+  night: [
+    { kind: "bat", weight: 35 },
+    { kind: "ghost", weight: 35 },
+    { kind: "mummy", weight: 30 }
+  ]
+};
 const monsterSpriteFiles = {
   slime: "assets/mostro-melma.png",
   bat: "assets/mostro-pipistrello.png",
@@ -48,12 +55,14 @@ const skySprites = {
   clouds: skySpriteFiles.clouds.map(loadImage)
 };
 const grassSprite = loadImage("assets/erba-realistica.png");
+const atmosphereCycleDuration = 180;
 const skyKeyframes = [
   { time: 0, top: "#78d8ff", mid: "#aeeeff", low: "#ffe99d", ground: "#405f2d", groundDark: "#25331f" },
   { time: 45, top: "#6fc9f8", mid: "#ffd08e", low: "#ff9a76", ground: "#536a32", groundDark: "#293522" },
   { time: 90, top: "#66579e", mid: "#c86a8e", low: "#4d5d9d", ground: "#35472f", groundDark: "#1f2923" },
   { time: 135, top: "#17264d", mid: "#24366b", low: "#1a2850", ground: "#26342b", groundDark: "#151f1d" },
-  { time: 180, top: "#07142f", mid: "#10244b", low: "#0b1835", ground: "#1f2b25", groundDark: "#101817" }
+  { time: 165, top: "#07142f", mid: "#10244b", low: "#0b1835", ground: "#1f2b25", groundDark: "#101817" },
+  { time: 180, top: "#78d8ff", mid: "#aeeeff", low: "#ffe99d", ground: "#405f2d", groundDark: "#25331f" }
 ];
 const keys = { left: false, right: false, up: false, down: false };
 const difficultySettings = {
@@ -74,6 +83,7 @@ const difficultySettings = {
     weakSpeedFactor: 0.82,
     valueGrowth: 0.35,
     abbreviate: true,
+    maxLives: 5,
     invulnerableStart: 3.2,
     hitCooldown: 1.8
   },
@@ -94,6 +104,7 @@ const difficultySettings = {
     weakSpeedFactor: 0.9,
     valueGrowth: 1,
     abbreviate: true,
+    maxLives: 3,
     invulnerableStart: 2.2,
     hitCooldown: 1.45
   },
@@ -114,6 +125,7 @@ const difficultySettings = {
     weakSpeedFactor: 0.95,
     valueGrowth: 1.25,
     abbreviate: true,
+    maxLives: 2,
     invulnerableStart: 2,
     hitCooldown: 1.25
   }
@@ -151,6 +163,7 @@ let monsters = [];
 let effects = [];
 let score = 0;
 let lives = 3;
+let nightsSurvived = 0;
 let lastTime = 0;
 let gameTime = 0;
 let spawnTimer = 0;
@@ -163,6 +176,8 @@ let selectedDifficulty = "easy";
 let wasInCave = false;
 let nextEasyBossTime = 0;
 let nightMessageShown = false;
+let wasNightPhase = false;
+let nightRewardGranted = false;
 const dragonMilestones = [
   { value: 100, title: "DRAGO POTENTE!", subtitle: "La tua forza cresce!" },
   { value: 500, title: "DRAGO LEGGENDARIO!", subtitle: "Continua la missione!" },
@@ -270,12 +285,15 @@ function newGame() {
   monsters = [];
   effects = [];
   score = 0;
-  lives = 3;
+  lives = settings.maxLives;
+  nightsSurvived = 0;
   gameTime = 0;
   spawnTimer = 250;
   attackState = null;
   wasInCave = false;
   nightMessageShown = false;
+  wasNightPhase = false;
+  nightRewardGranted = false;
   nextEasyBossTime = 18;
   lastTime = performance.now();
   running = true;
@@ -317,7 +335,7 @@ function endGame() {
   running = false;
   cancelAnimationFrame(animationFrameId);
   finalDragon.textContent = `Valore finale del drago: ${formatPower(dragon.value)}`;
-  finalScore.textContent = `Punteggio finale: ${formatScore(score)}`;
+  finalScore.textContent = `Punteggio finale: ${formatScore(score)} - Notti superate: ${nightsSurvived}`;
   gameScreen.classList.add("hidden");
   gameOverScreen.classList.remove("hidden");
 }
@@ -481,8 +499,12 @@ function chooseMonsterPower() {
   return "weak";
 }
 
+function atmosphereTime() {
+  return ((gameTime % atmosphereCycleDuration) + atmosphereCycleDuration) % atmosphereCycleDuration;
+}
+
 function currentAtmospherePhase() {
-  const time = Math.min(gameTime, 180);
+  const time = atmosphereTime();
   if (time >= 135) return "night";
   if (time >= 90) return "dusk";
   if (time >= 45) return "sunset";
@@ -490,14 +512,27 @@ function currentAtmospherePhase() {
 }
 
 function chooseMonsterKind() {
-  const pool = monsterPools[currentAtmospherePhase()] || monsterPools.day;
+  const phase = currentAtmospherePhase();
+  if (monsterWeights[phase]) return chooseWeightedMonsterKind(monsterWeights[phase]);
+  const pool = monsterPools[phase] || monsterPools.day;
   return pool[randomInt(0, pool.length - 1)];
+}
+
+function chooseWeightedMonsterKind(weights) {
+  const total = weights.reduce((sum, item) => sum + item.weight, 0);
+  let roll = Math.random() * total;
+  for (const item of weights) {
+    roll -= item.weight;
+    if (roll <= 0) return item.kind;
+  }
+  return weights[weights.length - 1].kind;
 }
 
 function chooseBossKind() {
   const pool = currentAtmospherePhase() === "night"
-    ? monsterPools.night
+    ? null
     : ["orc", "spider", "ghost"];
+  if (!pool) return chooseMonsterKind();
   return pool[randomInt(0, pool.length - 1)];
 }
 
@@ -744,7 +779,7 @@ function resolveHit(target) {
     effects.push(makeTextEffect(`+${formatPower(target.value, dragon.value)}`, target.x, target.y - 18, "#fff4a4", 850));
     showDragonMilestone(previousValue);
   } else {
-    lives -= 1;
+    lives = Math.max(0, lives - 1);
     effects.push(makeBurst(target.x, target.y, "#6d7188", "lose"));
     effects.push(makeTextEffect("TROPPO FORTE!", target.x, target.y - 54, "#ffffff", 950, "large"));
     effects.push(makeTextEffect("-1 vita", target.x, target.y - 18, "#ffffff", 850));
@@ -788,10 +823,40 @@ function updateCaveMessage() {
 }
 
 function updateAtmosphereMessage() {
-  if (!nightMessageShown && gameTime >= 135) {
+  const phase = currentAtmospherePhase();
+  const isNight = phase === "night";
+
+  if (isNight && !wasNightPhase) {
     nightMessageShown = true;
+    nightRewardGranted = false;
     effects.push(makeTextEffect("SCENDE LA NOTTE...", width * 0.5, height * 0.34, "#eaf2ff", 1800, "large"));
   }
+
+  if (wasNightPhase && !isNight && !nightRewardGranted) {
+    awardNightSurvival();
+  }
+
+  if (!isNight) {
+    nightMessageShown = false;
+  }
+
+  wasNightPhase = isNight;
+}
+
+function awardNightSurvival() {
+  const maxLives = currentSettings().maxLives;
+  const recovered = lives < maxLives;
+  nightsSurvived += 1;
+  lives = Math.min(lives + 1, maxLives);
+  nightRewardGranted = true;
+  effects.push(makeTextEffect(
+    recovered ? "NOTTE SUPERATA! +1 VITA" : "NOTTE SUPERATA!",
+    width * 0.5,
+    height * 0.34,
+    recovered ? "#fff4a4" : "#eaf2ff",
+    1800,
+    "large"
+  ));
 }
 
 function updateMonsters(delta) {
@@ -864,7 +929,7 @@ function isMonsterNearEdge(monster) {
 function monsterHitDragon(monster) {
   if (attackState || lives <= 0) return;
   if (gameTime < dragon.invulnerableUntil) return;
-  lives -= 1;
+  lives = Math.max(0, lives - 1);
   dragon.invulnerableUntil = gameTime + currentSettings().hitCooldown;
   effects.push(makeBurst(dragon.x, dragon.y, "#8090aa", "lose"));
   effects.push(makeTextEffect("-1 vita", dragon.x, dragon.y - 58, "#ffffff"));
@@ -1047,7 +1112,7 @@ function drawGrassFallback(atmosphere, grassY, grassHeight) {
 }
 
 function getAtmosphere() {
-  const time = Math.min(gameTime, 180);
+  const time = atmosphereTime();
   let start = skyKeyframes[0];
   let end = skyKeyframes[skyKeyframes.length - 1];
   for (let i = 0; i < skyKeyframes.length - 1; i += 1) {
@@ -1058,18 +1123,24 @@ function getAtmosphere() {
     }
   }
   const progress = start === end ? 1 : smoothstep((time - start.time) / (end.time - start.time));
+  const nightHold = time < 135
+    ? smoothstep((time - 105) / 65)
+    : time < 165
+      ? 1
+      : 1 - smoothstep((time - 165) / 15);
+  const dawn = time >= 165 ? smoothstep((time - 165) / 15) : 0;
   return {
     time,
-    night: smoothstep((time - 105) / 65),
+    night: nightHold,
     sunset: smoothstep((time - 35) / 55) * (1 - smoothstep((time - 105) / 35)),
     top: mixHex(start.top, end.top, progress),
     mid: mixHex(start.mid, end.mid, progress),
     low: mixHex(start.low, end.low, progress),
     ground: mixHex(start.ground, end.ground, progress),
     groundDark: mixHex(start.groundDark, end.groundDark, progress),
-    sunAlpha: 1 - smoothstep((time - 72) / 38),
-    moonAlpha: smoothstep((time - 92) / 54),
-    starAlpha: smoothstep((time - 125) / 45)
+    sunAlpha: Math.max(1 - smoothstep((time - 72) / 38), dawn),
+    moonAlpha: smoothstep((time - 92) / 54) * (1 - dawn),
+    starAlpha: smoothstep((time - 125) / 45) * (1 - dawn)
   };
 }
 
@@ -1721,10 +1792,15 @@ function drawMummy(size, wobble) {
   ctx.fillStyle = "#15130f";
   roundRect(-size * 0.22 + sway, -size * 0.19, size * 0.44, size * 0.16, 6);
   ctx.fill();
-  ctx.fillStyle = "#ffe05b";
+  ctx.fillStyle = "#f8f4df";
   ctx.beginPath();
   ctx.arc(-size * 0.08 + sway, -size * 0.11, size * 0.04, 0, Math.PI * 2);
   ctx.arc(size * 0.1 + sway, -size * 0.11, size * 0.04, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#111111";
+  ctx.beginPath();
+  ctx.arc(-size * 0.07 + sway, -size * 0.105, size * 0.018, 0, Math.PI * 2);
+  ctx.arc(size * 0.11 + sway, -size * 0.105, size * 0.018, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -1977,6 +2053,11 @@ resizeCanvas();
 window.__draghiDebug = () => ({
   running,
   lives,
+  maxLives: currentSettings().maxLives,
+  nightsSurvived,
+  atmosphereTime: Math.round(atmosphereTime()),
+  atmospherePhase: currentAtmospherePhase(),
+  nightRewardGranted,
   score,
   dragon: dragon ? {
     value: dragon.value,

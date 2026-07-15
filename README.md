@@ -20,6 +20,14 @@ Durante la missione il cielo cambia gradualmente dal giorno alla notte, con sole
 Il terreno usa una grafica d'erba piu realistica.
 Di notte compaiono mostri notturni: pipistrelli, fantasmi e mummie.
 
+## Vite e notti
+
+In modalita Facile il drago dispone di cinque vite.
+
+Quando il giocatore supera una notte, recupera una vita, senza mai superare il massimo previsto dalla modalita scelta.
+
+Durante la notte compaiono pipistrelli, fantasmi e mummie.
+
 ## Pubblicazione
 
 Il gioco è pensato per GitHub Pages:
